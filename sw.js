@@ -1,5 +1,5 @@
-/* 민채의 가계부 — service worker */
-const VERSION = 'minchae-budget-v1';
+/* 나의 가계부 — service worker */
+const VERSION = 'cute-budget-v2';
 const SHELL = [
   './',
   './index.html',

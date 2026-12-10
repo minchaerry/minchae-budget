@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 민채의 가계부 → GitHub Pages 배포 (저장소가 이미 있어야 함)
+# 나의 가계부 → GitHub Pages 배포 (저장소가 이미 있어야 함)
 #
 #   1) 저장소 만들기: https://github.com/new?name=minchae-budget&visibility=public
 #   2) 이 스크립트 실행
@@ -23,7 +23,7 @@ if [ ! -d .git ]; then
 fi
 git add -A
 if ! git diff --cached --quiet; then
-  git commit -q -m "민채의 가계부 PWA"
+  git commit -q -m "나의 가계부 PWA"
 fi
 git remote remove origin 2>/dev/null || true
 git remote add origin "https://github.com/$REPO.git"

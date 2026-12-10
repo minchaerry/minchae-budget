@@ -1,10 +1,15 @@
-/* 민채의 가계부 — vanilla PWA */
+/* 나의 가계부 — vanilla PWA */
 (function () {
   'use strict';
 
   /* ---------------- constants ---------------- */
-  const LS_KEY = 'minchae-budget-v1';
-  const APP_VERSION = '1.0.0';
+  const LS_KEY = 'cute-budget-v1';
+  const LS_LEGACY = 'minchae-budget-v1';
+  const APP_VERSION = '2.0.0';
+  const APP_TITLE = '나의 가계부';
+  const THEMES = ['pink', 'butter', 'lavender'];
+  const MASCOT_IDS = ['rabbit', 'bear', 'cat', 'pickle'];
+  const THEME_META = { pink: '#FFE4EC', butter: '#FFF0CE', lavender: '#EFE5FF' };
 
   const TONE = {
     peach: '#FFE6D3',
@@ -16,36 +21,36 @@
   };
 
   const CATS = [
-    { id: 'food', name: '식비·배달', emoji: '🍽️', tone: 'peach', art: 'food', budget: 250000 },
-    { id: 'cafe', name: '카페·간식', emoji: '☕', tone: 'butter', art: 'cafe', budget: 80000 },
-    { id: 'beauty', name: '쇼핑·뷰티', emoji: '🛍️', tone: 'pink', art: 'shop', budget: 120000 },
+    { id: 'food', name: '식비·배달', emoji: '🍽️', tone: 'peach', art: 'food', budget: 180000 },
+    { id: 'cafe', name: '카페·간식', emoji: '☕', tone: 'butter', art: 'cafe', budget: 60000 },
+    { id: 'beauty', name: '쇼핑·뷰티', emoji: '🛍️', tone: 'pink', art: 'shop', budget: 80000 },
     { id: 'transit', name: '교통·이동', emoji: '🚇', tone: 'sky', art: 'bus', budget: 60000 },
-    { id: 'hobby', name: '취미·모임', emoji: '💃', tone: 'lav', art: 'dance', budget: 90000 },
+    { id: 'hobby', name: '취미·모임', emoji: '💃', tone: 'lav', art: 'dance', budget: 70000 },
     { id: 'living', name: '기타·생활', emoji: '🏠', tone: 'mint', art: 'home', budget: 50000 }
   ];
 
   const INCOME_CATS = [
     { id: 'salary', name: '급여', emoji: '💗' },
-    { id: 'side', name: '부업·사주', emoji: '🔮' },
+    { id: 'side', name: '부업·알바', emoji: '🧺' },
     { id: 'etc', name: '기타 수입', emoji: '🎀' }
   ];
 
   const METHODS = [
-    { id: 'toss', short: '토스뱅크', name: '토스뱅크 체크', dot: '#7FB2E5' },
-    { id: 'tosspay', short: '토스페이', name: '토스페이', dot: '#7C8CFF' },
-    { id: 'naver', short: '네이버페이', name: '네이버페이', dot: '#8FD46B' },
-    { id: 'bank', short: '계좌이체', name: '계좌이체', dot: '#F3B37E' },
+    { id: 'card', short: '체크카드', name: '체크카드', dot: '#7FB2E5' },
+    { id: 'credit', short: '신용카드', name: '신용카드', dot: '#F3B37E' },
+    { id: 'pay', short: '간편결제', name: '간편결제', dot: '#7C8CFF' },
+    { id: 'bank', short: '계좌이체', name: '계좌이체', dot: '#8FD46B' },
     { id: 'cash', short: '현금', name: '현금', dot: '#C9B7E8' }
   ];
+  const LEGACY_METHODS = { toss: 'card', tosspay: 'pay', naver: 'pay' };
 
   const DEFAULT_FIXED = [
-    { id: 'f_rent', name: '월세', amount: 300000, memo: '매월 25일' },
-    { id: 'f_ins', name: '보험', amount: 170000, memo: '매월 10일' },
-    { id: 'f_dance', name: '스윙댄스', amount: 150000, memo: '매월 5일' },
-    { id: 'f_tel', name: '통신비', amount: 120000, memo: '매월 15일' },
-    { id: 'f_transit', name: '교통 정기', amount: 100000, memo: '교통카드 충전' },
-    { id: 'f_util', name: '가스·전기', amount: 50000, memo: '매월 20일' },
-    { id: 'f_sub', name: '구독 서비스', amount: 37000, memo: '넷플릭스·음악' }
+    { id: 'f_rent', name: '월세·관리비', amount: 450000, memo: '매월 25일' },
+    { id: 'f_tel', name: '통신비', amount: 66000, memo: '매월 15일' },
+    { id: 'f_transit', name: '교통 정기', amount: 55000, memo: '교통카드 충전' },
+    { id: 'f_util', name: '가스·전기', amount: 48000, memo: '매월 20일' },
+    { id: 'f_ins', name: '보험', amount: 80000, memo: '매월 10일' },
+    { id: 'f_sub', name: '구독 서비스', amount: 17900, memo: '넷플릭스·음악' }
   ];
 
   const DOW = ['일', '월', '화', '수', '목', '금', '토'];
@@ -201,12 +206,118 @@
       </g>`)
   };
 
-  const MASCOT = `
-    <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
-      <circle cx="50" cy="50" r="50" fill="#FFF3F8"/>
-      <path d="M20 26v7M16.5 29.5h7" stroke="#F1B4C7" stroke-width="2.4" stroke-linecap="round"/>
-      <path d="M82 20v6M79 23h6" stroke="#F1B4C7" stroke-width="2" stroke-linecap="round"/>
-      <ellipse cx="50" cy="88" rx="25" ry="4" fill="#EFC5D4" opacity=".55"/>
+  /* ---------------- mascots (4종) ---------------- */
+  const svg100 = inner => `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">${inner}</svg>`;
+  const svg64 = inner => `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">${inner}</svg>`;
+  const COIN = `
+      <circle cx="73" cy="78" r="9.5" fill="#FFDF9E" stroke="#4A3B40" stroke-width="2.4"/>
+      <path d="M73 73v10M69.5 76.5h7M69.5 80h7" stroke="#B98A3E" stroke-width="1.6" stroke-linecap="round"/>`;
+  const SPARKLE = `
+      <path d="M19 25v7M15.5 28.5h7" stroke="#F1B4C7" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M84 20v6M81 23h6" stroke="#F1B4C7" stroke-width="2" stroke-linecap="round"/>`;
+
+  const MASCOTS = {
+    rabbit: {
+      label: '토끼',
+      full: svg100(`
+      <circle cx="50" cy="50" r="50" fill="var(--soft, #FFF3F8)"/>
+      ${SPARKLE}
+      <ellipse cx="50" cy="88" rx="24" ry="4" fill="var(--hair-strong, #EFC5D4)" opacity=".55"/>
+      <rect x="31.5" y="6" width="13" height="32" rx="6.5" transform="rotate(-10 38 22)" fill="#FFF8F1" stroke="#4A3B40" stroke-width="2.6"/>
+      <rect x="35.5" y="11" width="5" height="21" rx="2.5" transform="rotate(-10 38 22)" fill="#FFC7D8"/>
+      <rect x="55.5" y="6" width="13" height="32" rx="6.5" transform="rotate(10 62 22)" fill="#FFF8F1" stroke="#4A3B40" stroke-width="2.6"/>
+      <rect x="59.5" y="11" width="5" height="21" rx="2.5" transform="rotate(10 62 22)" fill="#FFC7D8"/>
+      <path d="M50 31c13.2 0 20 8.2 20 21.5V69c0 13-7.6 21-20 21s-20-8-20-21V52.5C30 39.2 36.8 31 50 31z" fill="#FFF8F1" stroke="#4A3B40" stroke-width="2.8" stroke-linejoin="round"/>
+      <circle cx="42.6" cy="55" r="2.6" fill="#3D2E33"/>
+      <circle cx="57.4" cy="55" r="2.6" fill="#3D2E33"/>
+      <path d="M46 61q4 4 8 0" stroke="#3D2E33" stroke-width="2.1" fill="none" stroke-linecap="round"/>
+      <ellipse cx="35.5" cy="59.5" rx="4.2" ry="2.8" fill="#FFAFC4" opacity=".9"/>
+      <ellipse cx="64.5" cy="59.5" rx="4.2" ry="2.8" fill="#FFAFC4" opacity=".9"/>
+      ${COIN}`),
+      face: svg64(`
+      <rect x="16" y="0" width="10.5" height="26" rx="5.25" transform="rotate(-9 21 13)" fill="#FFF8F1" stroke="#4A3B40" stroke-width="2.8"/>
+      <rect x="19.2" y="5" width="4.2" height="15" rx="2.1" transform="rotate(-9 21 13)" fill="#FFC7D8"/>
+      <rect x="37.5" y="0" width="10.5" height="26" rx="5.25" transform="rotate(9 43 13)" fill="#FFF8F1" stroke="#4A3B40" stroke-width="2.8"/>
+      <rect x="40.7" y="5" width="4.2" height="15" rx="2.1" transform="rotate(9 43 13)" fill="#FFC7D8"/>
+      <path d="M32 20c9 0 14 6 14 15v7c0 9-6 15-14 15s-14-6-14-15v-7c0-9 5-15 14-15z" fill="#FFF8F1" stroke="#4A3B40" stroke-width="3" stroke-linejoin="round"/>
+      <circle cx="26" cy="38" r="2.2" fill="#3D2E33"/><circle cx="38" cy="38" r="2.2" fill="#3D2E33"/>
+      <path d="M29.3 43.5q2.7 3 5.4 0" stroke="#3D2E33" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <ellipse cx="21" cy="42.5" rx="3.2" ry="2.2" fill="#FFAFC4"/>
+      <ellipse cx="43" cy="42.5" rx="3.2" ry="2.2" fill="#FFAFC4"/>`)
+    },
+
+    bear: {
+      label: '곰돌이',
+      full: svg100(`
+      <circle cx="50" cy="50" r="50" fill="var(--soft, #FFF3F8)"/>
+      ${SPARKLE}
+      <ellipse cx="50" cy="88" rx="24" ry="4" fill="var(--hair-strong, #EFC5D4)" opacity=".55"/>
+      <circle cx="32" cy="33" r="10.5" fill="#EFC9A3" stroke="#4A3B40" stroke-width="2.6"/>
+      <circle cx="32" cy="33" r="5" fill="#E3AC83"/>
+      <circle cx="68" cy="33" r="10.5" fill="#EFC9A3" stroke="#4A3B40" stroke-width="2.6"/>
+      <circle cx="68" cy="33" r="5" fill="#E3AC83"/>
+      <path d="M50 29c14 0 21 9 21 22v15c0 13-9 22-21 22s-21-9-21-22V51c0-13 7-22 21-22z" fill="#F7DDBF" stroke="#4A3B40" stroke-width="2.8" stroke-linejoin="round"/>
+      <ellipse cx="50" cy="64" rx="12.5" ry="9.5" fill="#FFF6E8" stroke="#4A3B40" stroke-width="2.2"/>
+      <ellipse cx="50" cy="60" rx="3.4" ry="2.5" fill="#4A3B40"/>
+      <path d="M50 62.4v3M46.4 65.4q3.6 3.6 7.2 0" stroke="#4A3B40" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      <circle cx="40.5" cy="51" r="2.6" fill="#3D2E33"/>
+      <circle cx="59.5" cy="51" r="2.6" fill="#3D2E33"/>
+      <ellipse cx="31.5" cy="57.5" rx="3.6" ry="2.4" fill="#FFAFC4" opacity=".85"/>
+      <ellipse cx="68.5" cy="57.5" rx="3.6" ry="2.4" fill="#FFAFC4" opacity=".85"/>
+      ${COIN}`),
+      face: svg64(`
+      <circle cx="15" cy="17" r="8.5" fill="#EFC9A3" stroke="#4A3B40" stroke-width="2.8"/>
+      <circle cx="15" cy="17" r="4" fill="#E3AC83"/>
+      <circle cx="49" cy="17" r="8.5" fill="#EFC9A3" stroke="#4A3B40" stroke-width="2.8"/>
+      <circle cx="49" cy="17" r="4" fill="#E3AC83"/>
+      <path d="M32 16c9.5 0 15 6.5 15 16v6c0 9.5-6.5 16-15 16s-15-6.5-15-16v-6c0-9.5 5.5-16 15-16z" fill="#F7DDBF" stroke="#4A3B40" stroke-width="3" stroke-linejoin="round"/>
+      <ellipse cx="32" cy="42" rx="9.5" ry="7" fill="#FFF6E8" stroke="#4A3B40" stroke-width="2"/>
+      <ellipse cx="32" cy="38.6" rx="2.6" ry="1.9" fill="#4A3B40"/>
+      <path d="M32 40.4v2.4M29.4 42.8q2.6 2.6 5.2 0" stroke="#4A3B40" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+      <circle cx="24" cy="32" r="2.1" fill="#3D2E33"/><circle cx="40" cy="32" r="2.1" fill="#3D2E33"/>
+      <ellipse cx="18" cy="38" rx="3" ry="2" fill="#FFAFC4"/>
+      <ellipse cx="46" cy="38" rx="3" ry="2" fill="#FFAFC4"/>`)
+    },
+
+    cat: {
+      label: '고양이',
+      full: svg100(`
+      <circle cx="50" cy="50" r="50" fill="var(--soft, #FFF3F8)"/>
+      ${SPARKLE}
+      <ellipse cx="50" cy="88" rx="24" ry="4" fill="var(--hair-strong, #EFC5D4)" opacity=".55"/>
+      <path d="M32 40l-2.5-17 15.5 7.5z" fill="#FFF8F1" stroke="#4A3B40" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M35.6 34.5l-1.2-8 7 3.6z" fill="#FFC7D8"/>
+      <path d="M68 40l2.5-17L55 30.5z" fill="#FFF8F1" stroke="#4A3B40" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M64.4 34.5l1.2-8-7 3.6z" fill="#FFC7D8"/>
+      <path d="M50 31c13.2 0 20 8.2 20 21.5V69c0 13-7.6 21-20 21s-20-8-20-21V52.5C30 39.2 36.8 31 50 31z" fill="#FFF8F1" stroke="#4A3B40" stroke-width="2.8" stroke-linejoin="round"/>
+      <circle cx="43" cy="54" r="2.6" fill="#3D2E33"/>
+      <circle cx="57" cy="54" r="2.6" fill="#3D2E33"/>
+      <path d="M47.6 58.8h4.8L50 61.6z" fill="#FF9EBC" stroke="#4A3B40" stroke-width="1.4" stroke-linejoin="round"/>
+      <path d="M50 61.6v1.4M46.6 63q3.4 3.4 6.8 0" stroke="#4A3B40" stroke-width="1.7" fill="none" stroke-linecap="round"/>
+      <path d="M33 54.5h6.5M33 60h6.5M60.5 54.5H67M60.5 60H67" stroke="#D9AEC0" stroke-width="1.8" stroke-linecap="round"/>
+      <ellipse cx="36.5" cy="58.5" rx="3.4" ry="2.3" fill="#FFAFC4" opacity=".9"/>
+      <ellipse cx="63.5" cy="58.5" rx="3.4" ry="2.3" fill="#FFAFC4" opacity=".9"/>
+      ${COIN}`),
+      face: svg64(`
+      <path d="M18 26l-2-13 11.5 5.5z" fill="#FFF8F1" stroke="#4A3B40" stroke-width="2.8" stroke-linejoin="round"/>
+      <path d="M20.5 21.5l-.8-6 5 2.6z" fill="#FFC7D8"/>
+      <path d="M46 26l2-13-11.5 5.5z" fill="#FFF8F1" stroke="#4A3B40" stroke-width="2.8" stroke-linejoin="round"/>
+      <path d="M43.5 21.5l.8-6-5 2.6z" fill="#FFC7D8"/>
+      <path d="M32 20c9 0 14 6 14 15v7c0 9-6 15-14 15s-14-6-14-15v-7c0-9 5-15 14-15z" fill="#FFF8F1" stroke="#4A3B40" stroke-width="3" stroke-linejoin="round"/>
+      <circle cx="26" cy="37" r="2.1" fill="#3D2E33"/><circle cx="38" cy="37" r="2.1" fill="#3D2E33"/>
+      <path d="M29.9 40.6h4.2L32 43z" fill="#FF9EBC" stroke="#4A3B40" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M32 43v1.2M29.2 44.4q2.8 2.8 5.6 0" stroke="#4A3B40" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+      <path d="M14 37.5h4.5M14 42h4.5M45.5 37.5H50M45.5 42H50" stroke="#D9AEC0" stroke-width="1.6" stroke-linecap="round"/>
+      <ellipse cx="20" cy="41" rx="2.8" ry="1.9" fill="#FFAFC4"/>
+      <ellipse cx="44" cy="41" rx="2.8" ry="1.9" fill="#FFAFC4"/>`)
+    },
+
+    pickle: {
+      label: '오이',
+      full: svg100(`
+      <circle cx="50" cy="50" r="50" fill="var(--soft, #FFF3F8)"/>
+      ${SPARKLE}
+      <ellipse cx="50" cy="88" rx="25" ry="4" fill="var(--hair-strong, #EFC5D4)" opacity=".55"/>
       <path d="M50 20c13 0 19 8 19 21v16c0 14-8 23-19 23s-19-9-19-23V41c0-13 6-21 19-21z" fill="#C8E7A8" stroke="#4A3B40" stroke-width="2.8" stroke-linejoin="round"/>
       <circle cx="37" cy="34" r="2" fill="#AFD68C"/>
       <circle cx="61" cy="30" r="1.8" fill="#AFD68C"/>
@@ -219,17 +330,17 @@
       <circle cx="72" cy="76" r="9" fill="#FFDF9E" stroke="#4A3B40" stroke-width="2.4"/>
       <path d="M72 71v10M68.5 74h7M68.5 78h7" stroke="#B98A3E" stroke-width="1.6" stroke-linecap="round"/>
       <path d="M50 20c0-5 3-8 7-8" stroke="#4A3B40" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-      <path d="M56 11c4-3 9-1 9 4-4 2-8 1-9-4z" fill="#A8D98B" stroke="#4A3B40" stroke-width="2"/>
-    </svg>`;
-
-  const MASCOT_FACE = `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+      <path d="M56 11c4-3 9-1 9 4-4 2-8 1-9-4z" fill="#A8D98B" stroke="#4A3B40" stroke-width="2"/>`),
+      face: svg64(`
       <path d="M32 9c9 0 13.5 5.5 13.5 14.5V34c0 9.5-5.5 15.5-13.5 15.5S18.5 43.5 18.5 34V23.5C18.5 14.5 23 9 32 9z" fill="#C8E7A8" stroke="#4A3B40" stroke-width="3" stroke-linejoin="round"/>
       <circle cx="27" cy="26" r="2.2" fill="#3D2E33"/><circle cx="37" cy="26" r="2.2" fill="#3D2E33"/>
       <path d="M28.6 31q3.4 3.4 6.8 0" stroke="#3D2E33" stroke-width="2" fill="none" stroke-linecap="round"/>
       <ellipse cx="21.5" cy="31" rx="3.2" ry="2.2" fill="#FFAFC4"/>
       <ellipse cx="42.5" cy="31" rx="3.2" ry="2.2" fill="#FFAFC4"/>
-      <path d="M32 9c0-4 2.4-6.4 5.6-6.4" stroke="#4A3B40" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-    </svg>`;
+      <path d="M32 9c0-4 2.4-6.4 5.6-6.4" stroke="#4A3B40" stroke-width="2.4" fill="none" stroke-linecap="round"/>`)
+    }
+  };
+  const mascot = () => MASCOTS[state.profile.mascot] || MASCOTS.rabbit;
 
   const ART_EMPTY = `<svg class="e-art" viewBox="0 0 100 76" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <ellipse cx="50" cy="68" rx="24" ry="3.6" fill="#EFC5D4" opacity=".6"/>
@@ -247,17 +358,17 @@
   function seedEntries(month) {
     const d = day => `${month}-${pad(day)}`;
     const list = [
-      { type: 'expense', amount: 32000, category: 'food', method: 'toss', date: d(1), memo: '마트 장보기' },
-      { type: 'expense', amount: 12500, category: 'food', method: 'toss', date: d(2), memo: '김밥·떡볶이' },
-      { type: 'expense', amount: 4800, category: 'cafe', method: 'naver', date: d(2), memo: '아메리카노' },
-      { type: 'expense', amount: 68000, category: 'beauty', method: 'tosspay', date: d(3), memo: '겨울 니트' },
+      { type: 'expense', amount: 32000, category: 'food', method: 'card', date: d(1), memo: '마트 장보기' },
+      { type: 'expense', amount: 12500, category: 'food', method: 'card', date: d(2), memo: '김밥·떡볶이' },
+      { type: 'expense', amount: 4800, category: 'cafe', method: 'pay', date: d(2), memo: '아메리카노' },
+      { type: 'expense', amount: 68000, category: 'beauty', method: 'credit', date: d(3), memo: '겨울 니트' },
       { type: 'expense', amount: 55000, category: 'transit', method: 'bank', date: d(4), memo: '교통카드 충전' },
       { type: 'expense', amount: 24000, category: 'food', method: 'bank', date: d(5), memo: '친구랑 파스타' },
-      { type: 'expense', amount: 30000, category: 'hobby', method: 'cash', date: d(6), memo: '스윙 연습장' },
-      { type: 'expense', amount: 15800, category: 'cafe', method: 'naver', date: d(7), memo: '케이크·라떼' },
-      { type: 'expense', amount: 45000, category: 'beauty', method: 'toss', date: d(8), memo: '립밤·핸드크림' },
+      { type: 'expense', amount: 30000, category: 'hobby', method: 'cash', date: d(6), memo: '요가 클래스' },
+      { type: 'expense', amount: 15800, category: 'cafe', method: 'pay', date: d(7), memo: '케이크·라떼' },
+      { type: 'expense', amount: 45000, category: 'beauty', method: 'card', date: d(8), memo: '립밤·핸드크림' },
       { type: 'expense', amount: 9900, category: 'living', method: 'bank', date: d(9), memo: '세탁세제' },
-      { type: 'expense', amount: 21000, category: 'food', method: 'tosspay', date: d(9), memo: '배달 치킨' },
+      { type: 'expense', amount: 21000, category: 'food', method: 'pay', date: d(9), memo: '배달 치킨' },
       { type: 'expense', amount: 8000, category: 'living', method: 'cash', date: d(10), memo: '화장지' }
     ];
     return list.map((e, i) => Object.assign({ id: 'seed' + i, t: 1000 + i, sample: true }, e));
@@ -267,19 +378,20 @@
     const catBudget = {};
     CATS.forEach(c => (catBudget[c.id] = c.budget));
     return {
-      version: 1,
-      monthlyBudget: 650000,
+      version: 2,
+      monthlyBudget: 500000,
       catBudget: catBudget,
       entries: [],
       fixed: DEFAULT_FIXED.map(f => Object.assign({}, f)),
-      fixedPaid: {}
+      fixedPaid: {},
+      profile: { name: APP_TITLE, mascot: 'rabbit', theme: 'pink' }
     };
   }
 
   function defaultState() {
     const s = emptyState();
     s.entries = seedEntries(THIS_MONTH);
-    s.fixedPaid[THIS_MONTH] = ['f_rent', 'f_ins'];
+    s.fixedPaid[THIS_MONTH] = ['f_rent', 'f_tel'];
     return s;
   }
 
@@ -300,13 +412,14 @@
         const type = e.type === 'income' ? 'income' : 'expense';
         const amount = Math.max(0, Math.round(Number(e.amount) || 0));
         const validCat = (type === 'income' ? INCOME_CATS : CATS).some(c => c.id === e.category);
+        const methodId = LEGACY_METHODS[e.method] || e.method;
         return {
           id: String(e.id || uid()),
           t: Number(e.t) || 0,
           type: type,
           amount: amount,
           category: validCat ? e.category : type === 'income' ? 'etc' : 'living',
-          method: METHODS.some(m => m.id === e.method) ? e.method : 'toss',
+          method: METHODS.some(m => m.id === methodId) ? methodId : 'card',
           date: /^\d{4}-\d{2}-\d{2}$/.test(e.date) ? e.date : TODAY,
           memo: String(e.memo || '').slice(0, 30),
           sample: !!e.sample
@@ -328,12 +441,21 @@
         }
       });
     }
+    const prof = raw.profile && typeof raw.profile === 'object' ? raw.profile : {};
+    const name = String(prof.name || '').trim().slice(0, 16);
+    s.profile = {
+      name: name || APP_TITLE,
+      mascot: MASCOT_IDS.indexOf(prof.mascot) > -1 ? prof.mascot : 'rabbit',
+      theme: THEMES.indexOf(prof.theme) > -1 ? prof.theme : 'pink'
+    };
     return s;
   }
 
   function load() {
     try {
-      const raw = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+      let str = localStorage.getItem(LS_KEY);
+      if (!str) str = localStorage.getItem(LS_LEGACY);
+      const raw = JSON.parse(str || 'null');
       if (!raw || typeof raw !== 'object') return defaultState();
       return normalize(raw);
     } catch (e) {
@@ -385,9 +507,31 @@
     return `${head} (${w})`;
   };
 
+  /* ---------------- look & feel ---------------- */
+  function applyTheme(theme) {
+    const t = THEMES.indexOf(theme) > -1 ? theme : 'pink';
+    document.documentElement.setAttribute('data-theme', t);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', THEME_META[t]);
+  }
+
+  function paintMascots() {
+    const art = mascot();
+    ['brandAvatar', 'monthMascot', 'summaryMascot'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = art.full;
+    });
+  }
+
   /* ---------------- render: shell ---------------- */
   function renderHeader() {
+    const name = state.profile.name || APP_TITLE;
     $('#monthLabel').textContent = monthLabel(ui.month);
+    const titleEl = $('#titleName');
+    if (titleEl) titleEl.textContent = name;
+    const foot = $('#footNote');
+    if (foot) foot.textContent = `${name} · 홈 화면에 추가해서 쓰면 더 편해요`;
+    if (document.title !== name) document.title = name;
     const spent = monthExpense(ui.month);
     const left = state.monthlyBudget - livingSpent(ui.month);
     const spentEl = $('#sumSpent');
@@ -465,7 +609,7 @@
     else if (ratio >= 0.8) line = `이번 달 변동 예산 <b>${fmt(budget)}원</b> 중 <b>${fmt(left)}원</b> 남았어요! 조금만 아껴볼까요? 🍀`;
     else line = `이번 달 변동 예산 <b>${fmt(budget)}원</b> 중 <b>${fmt(left)}원</b> 남았어요! 오늘도 반짝반짝 ✨`;
     return `<div class="tip">
-      <span class="tip-face">${MASCOT_FACE}</span>
+      <span class="tip-face">${mascot().face}</span>
       <p>${line}</p>
     </div>`;
   }
@@ -1005,6 +1149,31 @@
       </h2>
 
       <div class="set-block">
+        <div class="set-title">🎀 꾸미기</div>
+        <div class="set-row wide">
+          <span class="n"><span>가계부 이름</span></span>
+          <input class="input" id="setName" maxlength="16" autocomplete="off" value="${esc(state.profile.name)}" placeholder="예: 수진의 가계부">
+        </div>
+        <div class="field-label" style="margin-top:12px">마스코트</div>
+        <div class="mascot-pick" id="mascotPick">
+          ${MASCOT_IDS.map(
+            id => `<button class="m-pick ${state.profile.mascot === id ? 'is-on' : ''}" data-mascot="${id}" aria-pressed="${state.profile.mascot === id}">
+              <span class="m-pick-art">${MASCOTS[id].full}</span><span>${MASCOTS[id].label}</span></button>`
+          ).join('')}
+        </div>
+        <div class="field-label" style="margin-top:13px">테마</div>
+        <div class="theme-pick" id="themePick">
+          <button class="th-pick ${state.profile.theme === 'pink' ? 'is-on' : ''}" data-set-theme="pink">
+            <span class="sw" style="background:linear-gradient(150deg,#FFF3F7,#FFC0D3)"></span>딸기우유</button>
+          <button class="th-pick ${state.profile.theme === 'butter' ? 'is-on' : ''}" data-set-theme="butter">
+            <span class="sw" style="background:linear-gradient(150deg,#FFF8E6,#FFD98A)"></span>버터크림</button>
+          <button class="th-pick ${state.profile.theme === 'lavender' ? 'is-on' : ''}" data-set-theme="lavender">
+            <span class="sw" style="background:linear-gradient(150deg,#F6F0FF,#D0BEF6)"></span>라벤더소다</button>
+        </div>
+        <p class="set-note">이름·마스코트·테마는 바로 저장되고, 홈 화면 아이콘 이름은 추가할 때 정해져요.</p>
+      </div>
+
+      <div class="set-block">
         <div class="set-title">💰 이번 달 예산</div>
         <div class="set-row">
           <span class="n"><span>생활비 예산</span></span>
@@ -1041,7 +1210,7 @@
       <div class="set-block">
         <div class="set-title">📱 홈 화면에 추가</div>
         <div class="ios-tip">Safari로 이 페이지를 연 뒤 <b>공유(□↑)</b> → <b>홈 화면에 추가</b>를 누르면 앱처럼 열려요.</div>
-        <div class="kv" style="margin-top:10px"><span>민채의 가계부</span><b>v${APP_VERSION}</b></div>
+        <div class="kv" style="margin-top:10px"><span>${esc(state.profile.name)}</span><b>v${APP_VERSION}</b></div>
       </div>
       <div class="sheet-actions">
         <button class="btn btn-primary" data-close>확인</button>
@@ -1066,6 +1235,38 @@
         state.catBudget[el.dataset.catbudget] = v;
         $('#catSum').textContent = fmt(CATS.reduce((s, c) => s + (state.catBudget[c.id] || 0), 0)) + '원';
         save();
+      });
+    });
+
+    const nameInp = $('#setName');
+    if (nameInp) {
+      nameInp.addEventListener('input', () => {
+        const v = nameInp.value.trim().slice(0, 16);
+        state.profile.name = v || APP_TITLE;
+        save();
+        renderHeader();
+      });
+    }
+    $$('#mascotPick [data-mascot]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (state.profile.mascot === btn.dataset.mascot) return;
+        state.profile.mascot = btn.dataset.mascot;
+        save();
+        paintMascots();
+        $$('#mascotPick [data-mascot]').forEach(b => {
+          const on = b.dataset.mascot === state.profile.mascot;
+          b.classList.toggle('is-on', on);
+          b.setAttribute('aria-pressed', String(on));
+        });
+      });
+    });
+    $$('#themePick [data-set-theme]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (state.profile.theme === btn.dataset.setTheme) return;
+        state.profile.theme = btn.dataset.setTheme;
+        applyTheme(state.profile.theme);
+        save();
+        $$('#themePick [data-set-theme]').forEach(b => b.classList.toggle('is-on', b.dataset.setTheme === state.profile.theme));
       });
     });
 
@@ -1101,7 +1302,9 @@
           message: '기록·예산·고정지출이 모두 지워지고 기본값으로 돌아가요. 되돌릴 수 없어요.',
           ok: '초기화',
           onOk: () => {
+            const prof = state.profile;
             state = emptyState();
+            state.profile = prof;
             save();
             closeSheet();
             render();
@@ -1133,12 +1336,12 @@
   }
 
   function exportBackup() {
-    const payload = JSON.stringify(Object.assign({}, state, { exportedAt: new Date().toISOString(), app: 'minchae-budget' }), null, 2);
+    const payload = JSON.stringify(Object.assign({}, state, { exportedAt: new Date().toISOString(), app: 'cute-budget' }), null, 2);
     const blob = new Blob([payload], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `민채가계부-백업-${TODAY}.json`;
+    a.download = `가계부-백업-${TODAY}.json`;
     document.body.appendChild(a);
     a.click();
     setTimeout(() => {
@@ -1322,9 +1525,8 @@
 
   /* ---------------- boot ---------------- */
   function boot() {
-    $('#brandAvatar').innerHTML = MASCOT;
-    $('#monthMascot').innerHTML = MASCOT;
-    $('#summaryMascot').innerHTML = MASCOT;
+    applyTheme(state.profile.theme);
+    paintMascots();
     try {
       if (!localStorage.getItem(LS_KEY)) save();
     } catch (e) {}
