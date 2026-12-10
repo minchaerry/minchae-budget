@@ -1,5 +1,5 @@
 /* 나의 가계부 — service worker */
-const VERSION = 'cute-budget-v2';
+const VERSION = 'cute-budget-v3';
 const SHELL = [
   './',
   './index.html',
@@ -8,7 +8,11 @@ const SHELL = [
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './icons/apple-touch-icon.png'
+  './icons/apple-touch-icon.png',
+  './icons/mascot-cherry.png',
+  './icons/mascot-dog.png',
+  './icons/mascot-cat.png',
+  './icons/mascot-rabbit.png'
 ];
 
 self.addEventListener('install', event => {

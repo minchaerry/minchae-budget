@@ -1,37 +1,58 @@
 #!/usr/bin/env python3
-"""Render PWA icons from SVG with Chromium (crisp, no extra deps)."""
+"""홈 화면 아이콘(192/512/maskable/apple-touch)을 3D 체리 마스코트 PNG로 만듭니다.
+
+아이콘은 iOS가 투명 픽셀을 검게 칠하기 때문에 배경을 꼭 채웁니다.
+    python3 tools/make_icons.py
+"""
 import pathlib
-import sys
-from playwright.sync_api import sync_playwright
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-ICONS = ROOT / "icons"
+ICONS = ROOT / 'icons'
+SRC = ICONS / 'mascot-cherry.png'
 
-TARGETS = [
-    ("icon.svg", "icon-192.png", 192),
-    ("icon.svg", "icon-512.png", 512),
-    ("icon.svg", "apple-touch-icon.png", 180),
-    ("maskable.svg", "maskable-512.png", 512),
-]
+TOP = (255, 247, 250)
+BOTTOM = (255, 213, 227)
 
 
-def main() -> int:
-    with sync_playwright() as p:
-        browser = p.chromium.launch()
-        for src, out, size in TARGETS:
-            page = browser.new_page(viewport={"width": size, "height": size}, device_scale_factor=1)
-            svg = (ICONS / src).read_text(encoding="utf-8")
-            svg = svg.replace('width="512" height="512"', 'style="width:100vw;height:100vh;display:block"', 1)
-            page.set_content(
-                "<html><body style='margin:0;overflow:hidden;background:#FFF7F9'>" + svg + "</body></html>"
-            )
-            page.wait_for_timeout(250)
-            page.screenshot(path=str(ICONS / out), clip={"x": 0, "y": 0, "width": size, "height": size})
-            page.close()
-            print("wrote", ICONS / out)
-        browser.close()
-    return 0
+def background(size: int) -> Image.Image:
+    g = np.linspace(0, 1, size)[:, None]
+    top = np.array(TOP, dtype=np.float32)
+    bot = np.array(BOTTOM, dtype=np.float32)
+    grad = top[None, None, :] + (bot - top)[None, None, :] * g[:, :, None]
+    img = Image.fromarray(np.repeat(grad, size, axis=1).astype(np.uint8), 'RGB').convert('RGBA')
+
+    glow = Image.new('L', (size, size), 0)
+    d = ImageDraw.Draw(glow)
+    r = int(size * 0.40)
+    d.ellipse((size // 2 - r, int(size * 0.42) - r, size // 2 + r, int(size * 0.42) + r), fill=118)
+    glow = glow.filter(ImageFilter.GaussianBlur(size * 0.08))
+    white = Image.new('RGBA', (size, size), (255, 255, 255, 255))
+    return Image.composite(white, img, glow)
 
 
-if __name__ == "__main__":
-    sys.exit(main())
+def icon(size: int, scale: float) -> Image.Image:
+    base = background(size)
+    art = Image.open(SRC).convert('RGBA')
+    side = max(1, int(round(size * scale)))
+    art = art.resize((side, side), Image.LANCZOS)
+    base.alpha_composite(art, ((size - side) // 2, int(round(size * 0.5 - side * 0.5))))
+    return base.convert('RGB')
+
+
+def main() -> None:
+    for name, size, scale in [
+        ('icon-192.png', 192, 0.80),
+        ('icon-512.png', 512, 0.80),
+        ('apple-touch-icon.png', 180, 0.78),
+        ('maskable-512.png', 512, 0.70),
+    ]:
+        img = icon(size, scale)
+        img.save(ICONS / name, optimize=True)
+        print('wrote', name, img.size)
+
+
+if __name__ == '__main__':
+    main()
