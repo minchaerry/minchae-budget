@@ -5,7 +5,7 @@
   /* ---------------- constants ---------------- */
   const LS_KEY = 'cute-budget-v1';
   const LS_LEGACY = 'minchae-budget-v1';
-  const APP_VERSION = '2.1.0';
+  const APP_VERSION = '2.2.0';
   const APP_TITLE = '나의 가계부';
   const THEMES = ['pink', 'butter', 'lavender'];
   const MASCOT_IDS = ['cherry', 'dog', 'cat', 'rabbit'];
@@ -54,6 +54,7 @@
   ];
 
   const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+  const heartIcon = cls => `<svg class="${cls || 'heart-ico'}" viewBox="0 0 16 14" aria-hidden="true" focusable="false"><path d="M8 13S1 9 1 4.5C1 1.5 4.5.5 8 4 11.5.5 15 1.5 15 4.5 15 9 8 13 8 13z" fill="currentColor"/></svg>`;
   const nf = new Intl.NumberFormat('ko-KR');
   const fmt = n => nf.format(Math.round(n || 0));
   const pad = n => String(n).padStart(2, '0');
@@ -63,6 +64,19 @@
   const NOW = new Date();
   const THIS_MONTH = ymOf(NOW);
   const TODAY = isoOf(NOW);
+  const daysInMonth = month => {
+    const [y, m] = month.split('-').map(Number);
+    return new Date(y, m, 0).getDate();
+  };
+  const shortAmt = n => {
+    const v = Math.round(n || 0);
+    if (v >= 100000000) return String(Math.round(v / 10000000) / 10).replace(/\.0$/, '') + '억';
+    if (v >= 10000) {
+      const man = v / 10000;
+      return (man >= 10 ? String(Math.round(man)) : man.toFixed(1).replace(/\.0$/, '')) + '만';
+    }
+    return fmt(v);
+  };
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const $ = (s, r) => (r || document).querySelector(s);
@@ -242,10 +256,10 @@
       { type: 'expense', amount: 4800, category: 'cafe', method: 'pay', date: d(2), memo: '아메리카노' },
       { type: 'expense', amount: 68000, category: 'beauty', method: 'credit', date: d(3), memo: '겨울 니트' },
       { type: 'expense', amount: 55000, category: 'transit', method: 'bank', date: d(4), memo: '교통카드 충전' },
-      { type: 'expense', amount: 24000, category: 'food', method: 'bank', date: d(5), memo: '친구랑 파스타' },
+      { type: 'expense', amount: 24000, category: 'food', method: 'bank', date: d(6), memo: '친구랑 파스타' },
       { type: 'expense', amount: 30000, category: 'hobby', method: 'cash', date: d(6), memo: '요가 클래스' },
       { type: 'expense', amount: 15800, category: 'cafe', method: 'pay', date: d(7), memo: '케이크·라떼' },
-      { type: 'expense', amount: 45000, category: 'beauty', method: 'card', date: d(8), memo: '립밤·핸드크림' },
+      { type: 'expense', amount: 45000, category: 'beauty', method: 'card', date: d(9), memo: '립밤·핸드크림' },
       { type: 'expense', amount: 9900, category: 'living', method: 'bank', date: d(9), memo: '세탁세제' },
       { type: 'expense', amount: 21000, category: 'food', method: 'pay', date: d(9), memo: '배달 치킨' },
       { type: 'expense', amount: 8000, category: 'living', method: 'cash', date: d(10), memo: '화장지' }
@@ -345,7 +359,17 @@
   }
 
   let state = load();
-  const ui = { tab: 'overview', month: THIS_MONTH, recordFilter: 'all', sheet: null, draft: null, catId: null, fixedId: null };
+  const ui = {
+    tab: 'overview',
+    month: THIS_MONTH,
+    recordFilter: 'all',
+    recordView: 'list',
+    calDay: null,
+    sheet: null,
+    draft: null,
+    catId: null,
+    fixedId: null
+  };
   let draft = null;
 
   function save() {
@@ -379,6 +403,43 @@
   const catSpent = (month, cat) => sumOf(entriesIn(month, 'expense').filter(e => e.category === cat));
   const catEntries = (month, cat) => entriesIn(month, 'expense').filter(e => e.category === cat);
   const hasSample = () => state.entries.some(e => e.sample);
+
+  /* 오늘(또는 그 달) 하루에 쓸 수 있는 돈 */
+  function dailyBudget(month) {
+    const budget = state.monthlyBudget;
+    const spent = livingSpent(month);
+    const left = budget - spent;
+    const totalDays = daysInMonth(month);
+    const mNum = Number(month.slice(5, 7));
+    if (month === THIS_MONTH) {
+      const daysLeft = Math.max(1, totalDays - NOW.getDate() + 1);
+      if (left < 0) {
+        return { tone: 'over', main: `이번 달 생활비를 <b>${fmt(-left)}원</b> 넘었어요`, sub: `남은 ${daysLeft}일은 조금만 아껴봐요 🌈`, left };
+      }
+      return {
+        tone: 'today',
+        main: `오늘 하루 <b>${fmt(Math.floor(left / daysLeft))}원</b> 쓸 수 있어요`,
+        sub: `${fmt(left)}원 남았어요 · 오늘 포함 ${daysLeft}일`,
+        left
+      };
+    }
+    if (month < THIS_MONTH) {
+      const count = entriesIn(month).length;
+      if (!count) {
+        return { tone: 'past', main: `${mNum}월에는 기록이 없어요`, sub: `그 달 지출을 남겨두면 달마다 비교해 볼 수 있어요` };
+      }
+      return {
+        tone: 'past',
+        main: `${mNum}월엔 하루 평균 <b>${fmt(Math.round(spent / totalDays))}원</b> 썼어요`,
+        sub: `총 ${fmt(spent)}원 · ${totalDays}일 기준`
+      };
+    }
+    return {
+      tone: 'future',
+      main: left > 0 ? `다음 달엔 하루 <b>${fmt(Math.floor(left / totalDays))}원</b>씩 쓸 수 있어요` : `${mNum}월 예산은 이미 다 썼어요`,
+      sub: `예산 ${fmt(budget)}원 · ${totalDays}일 기준`
+    };
+  }
 
   const monthLabel = m => m.replace('-', '.');
   const dateLabel = iso => {
@@ -482,6 +543,14 @@
     const [y, m] = ui.month.split('-').map(Number);
     const d = new Date(y, m - 1 + delta, 1);
     ui.month = ymOf(d);
+    ui.calDay = null;
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function goCalendar() {
+    ui.tab = 'records';
+    ui.recordView = 'calendar';
     render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -492,17 +561,13 @@
   }
 
   function tipBanner() {
-    const budget = state.monthlyBudget;
-    const spent = livingSpent(ui.month);
-    const left = budget - spent;
-    const ratio = budget > 0 ? spent / budget : 0;
-    let line;
-    if (left < 0) line = `이번 달 변동 예산보다 <b>${fmt(-left)}원</b> 더 썼어요! 다음 달엔 더 귀엽게 아껴봐요 🌈`;
-    else if (ratio >= 0.8) line = `이번 달 변동 예산 <b>${fmt(budget)}원</b> 중 <b>${fmt(left)}원</b> 남았어요! 조금만 아껴볼까요? 🍀`;
-    else line = `이번 달 변동 예산 <b>${fmt(budget)}원</b> 중 <b>${fmt(left)}원</b> 남았어요! 오늘도 반짝반짝 ✨`;
-    return `<div class="tip">
+    const b = dailyBudget(ui.month);
+    return `<div class="tip tip-daily tone-${b.tone}">
       <span class="tip-face">${mascotImg(mascotId(), 'tip-mascot-img')}</span>
-      <p>${line}</p>
+      <div class="tip-body">
+        <p class="tip-main">${b.main}</p>
+        <p class="tip-sub">${b.sub}${b.tone === 'today' ? '<button class="tip-link" data-goto-calendar>달력 ›</button>' : ''}</p>
+      </div>
     </div>`;
   }
 
@@ -564,6 +629,87 @@
     return `<div class="card empty">${ART_EMPTY}<p><b>${title}</b>${sub}</p>${
       cta ? `<button class="pill-btn" style="margin-top:8px" data-add>${cta}</button>` : ''
     }</div>`;
+  }
+
+  /* ---------------- calendar ---------------- */
+  function calendarBlock(month) {
+    const [, m] = month.split('-').map(Number);
+    const totalDays = daysInMonth(month);
+    const firstDow = new Date(Number(month.slice(0, 4)), m - 1, 1).getDay();
+    const expByDay = {};
+    let firstRecorded = 0;
+    entriesIn(month).forEach(e => {
+      if (e.type === 'expense') expByDay[e.date] = (expByDay[e.date] || 0) + e.amount;
+      const d = Number(e.date.slice(8, 10));
+      if (!firstRecorded || d < firstRecorded) firstRecorded = d;
+    });
+    const cells = [];
+    for (let i = 0; i < firstDow; i++) cells.push('<span class="cal-cell is-blank" aria-hidden="true"></span>');
+    let zeroCount = 0;
+    for (let d = 1; d <= totalDays; d++) {
+      const iso = `${month}-${pad(d)}`;
+      const dow = (firstDow + d - 1) % 7;
+      const sum = expByDay[iso] || 0;
+      const future = iso > TODAY;
+      const today = iso === TODAY;
+      const zero = !future && !sum && !today && !!firstRecorded && d >= firstRecorded;
+      const cls = ['cal-cell'];
+      if (dow === 0) cls.push('is-sun');
+      if (dow === 6) cls.push('is-sat');
+      if (future) cls.push('is-future');
+      if (today) cls.push('is-today');
+      if (zero) {
+        cls.push('is-zero');
+        zeroCount++;
+      }
+      if (ui.calDay === iso) cls.push('is-sel');
+      let inner = `<span class="cal-num">${d}</span>`;
+      if (!future && sum > 0) inner += `<span class="cal-amt">-${shortAmt(sum)}</span>`;
+      else if (zero) inner += `<span class="cal-zero">${heartIcon('cz-heart')}<i>무지출</i></span>`;
+      const state0 = future ? '아직 오지 않은 날' : sum > 0 ? `지출 ${fmt(sum)}원` : today ? '오늘, 아직 기록 전' : zero ? '무지출' : '기록 없음';
+      const label = `${m}월 ${d}일 ${DOW[dow]}요일, ${state0}`;
+      cells.push(
+        future
+          ? `<span class="${cls.join(' ')}" aria-label="${label}">${inner}</span>`
+          : `<button class="${cls.join(' ')}" data-cal-day="${iso}" aria-label="${label}" aria-pressed="${ui.calDay === iso}">${inner}</button>`
+      );
+    }
+    const monthName = month === THIS_MONTH ? '이번 달' : `${m}월`;
+    return `
+      <div class="card cal-card">
+        <div class="cal-top">
+          <b class="cal-title">${m}월</b>
+          <span class="cal-pill zero" aria-label="${monthName} 무지출 ${zeroCount}일">${heartIcon('pill-heart')}무지출 <b>${zeroCount}일</b></span>
+          <span class="cal-pill spend">지출 <b>${Object.keys(expByDay).length}일</b></span>
+        </div>
+        <div class="cal-dow">${DOW.map((w, i) => `<span class="${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</span>`).join('')}</div>
+        <div class="cal-grid">${cells.join('')}</div>
+      </div>
+      ${calendarDayBlock(month)}`;
+  }
+
+  function calendarDayBlock(month) {
+    if (!ui.calDay || ui.calDay.slice(0, 7) !== month) {
+      return `<p class="cal-hint">날짜를 누르면 그날 기록만 모아 볼 수 있어요 🌷</p>`;
+    }
+    const day = ui.calDay;
+    const list = state.entries.filter(e => e.date === day).sort(byDateDesc);
+    const exp = sumOf(list.filter(e => e.type === 'expense'));
+    const isPast = day < TODAY;
+    return `
+      <div class="section-head">
+        <h2>${dateLabel(day)} <span class="h-emo">${list.length ? '🧾' : '🌷'}</span></h2>
+        <button class="link" data-cal-clear>전체 보기 ›</button>
+      </div>
+      ${list.length
+        ? `<div class="card list">${list.map(entryRow).join('')}</div>
+           <p class="cal-day-sum">이 날 <b>${fmt(exp)}원</b> 썼어요</p>`
+        : `<div class="card cal-empty">
+            <span class="ce-emo">${isPast ? heartIcon('ce-heart') : '🌤️'}</span>
+            <p><b>${isPast ? '무지출 데이' : '아직 기록이 없어요'}</b>${isPast ? '이 날은 한 푼도 안 썼어요' : '이 날 쓴 돈을 남겨볼까요?'}</p>
+            <button class="pill-btn" style="margin-top:9px" data-cal-add="${day}">＋ 이 날 기록</button>
+          </div>`}
+    `;
   }
 
   /* ---------------- views ---------------- */
@@ -670,21 +816,34 @@
     records() {
       const month = ui.month;
       const filter = ui.recordFilter;
+      const isCal = ui.recordView === 'calendar';
       const all = entriesIn(month);
       const list = filter === 'all' ? all : all.filter(e => e.type === filter);
       const exp = sumOf(entriesIn(month, 'expense'));
       const inc = sumOf(entriesIn(month, 'income'));
       return `
-        <div class="card" style="padding:12px 14px;display:flex;align-items:center;gap:8px">
-          <div class="seg" id="recordSeg">
-            <button data-filter="all" class="${filter === 'all' ? 'is-on' : ''}">전체</button>
-            <button data-filter="expense" class="${filter === 'expense' ? 'is-on' : ''}">지출</button>
-            <button data-filter="income" class="${filter === 'income' ? 'is-on' : ''}">수입</button>
+        <div class="card rec-bar">
+          <div class="rec-top">
+            <div class="seg rec-view-seg" id="recordViewSeg">
+              <button data-record-view="list" class="${isCal ? '' : 'is-on'}">목록</button>
+              <button data-record-view="calendar" class="${isCal ? 'is-on' : ''}">달력</button>
+            </div>
+            <span class="rec-sum">지출 ${fmt(exp)} · 수입 ${fmt(inc)}</span>
           </div>
-          <span style="margin-left:auto;font-size:11px;color:#A38E96;font-weight:600">지출 ${fmt(exp)} · 수입 ${fmt(inc)}</span>
+          ${
+            isCal
+              ? ''
+              : `<div class="seg rec-filter-seg" id="recordSeg">
+                  <button data-filter="all" class="${filter === 'all' ? 'is-on' : ''}">전체</button>
+                  <button data-filter="expense" class="${filter === 'expense' ? 'is-on' : ''}">지출</button>
+                  <button data-filter="income" class="${filter === 'income' ? 'is-on' : ''}">수입</button>
+                </div>`
+          }
         </div>
         ${
-          list.length
+          isCal
+            ? calendarBlock(month)
+            : list.length
             ? entryGroups(list).join('')
             : emptyStateHTML('이 달은 아직 조용해요', '하나씩 남겨보면 달마다 귀엽게 모여요', '+ 기록하기')
         }
@@ -719,7 +878,7 @@
     return ui.month === THIS_MONTH ? TODAY : `${ui.month}-01`;
   }
 
-  function openRecord(entry, presetCat) {
+  function openRecord(entry, presetCat, presetDate) {
     ui.sheet = 'record';
     if (entry) {
       draft = {
@@ -738,7 +897,7 @@
         amount: 0,
         category: presetCat || (ui.tab === 'income' ? 'salary' : 'food'),
         method: 'toss',
-        date: defaultDate(),
+        date: presetDate || defaultDate(),
         memo: ''
       };
       if (ui.tab === 'income') draft.type = 'income';
@@ -922,6 +1081,7 @@
     }
     // 기록한 달로 이동해서 결과가 바로 보이게
     ui.month = entry.date.slice(0, 7);
+    if (ui.recordView === 'calendar') ui.calDay = entry.date;
     save();
     closeSheet();
     render();
@@ -1336,6 +1496,39 @@
     }
     if (ev.target.closest('[data-add]') || ev.target.closest('#btnAdd')) {
       openRecord(null);
+      return;
+    }
+    if (ev.target.closest('[data-goto-calendar]')) {
+      goCalendar();
+      return;
+    }
+    const viewBtn = ev.target.closest('[data-record-view]');
+    if (viewBtn) {
+      const next = viewBtn.dataset.recordView === 'calendar' ? 'calendar' : 'list';
+      if (next !== ui.recordView) {
+        ui.recordView = next;
+        if (next === 'list') ui.calDay = null;
+        render({ keepScroll: true });
+      }
+      return;
+    }
+    const calDayBtn = ev.target.closest('[data-cal-day]');
+    if (calDayBtn) {
+      const day = calDayBtn.dataset.calDay;
+      ui.calDay = ui.calDay === day ? null : day;
+      render({ keepScroll: true });
+      return;
+    }
+    if (ev.target.closest('[data-cal-clear]')) {
+      ui.calDay = null;
+      render({ keepScroll: true });
+      return;
+    }
+    const calAdd = ev.target.closest('[data-cal-add]');
+    if (calAdd) {
+      const day = calAdd.dataset.calAdd;
+      ui.month = day.slice(0, 7);
+      openRecord(null, null, day);
       return;
     }
     if (ev.target.closest('[data-add-income]')) {
