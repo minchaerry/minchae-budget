@@ -9,7 +9,7 @@
   const APP_TITLE = '나의 가계부';
   const THEMES = ['pink', 'butter', 'lavender'];
   const MASCOT_IDS = ['cherry', 'dog', 'cat', 'rabbit'];
-  const THEME_META = { pink: '#FFE4EC', butter: '#FFF0CE', lavender: '#EFE5FF' };
+  const THEME_META = { pink: '#FAFAFC', butter: '#FFFBF0', lavender: '#F9F6FF' };
 
   const TONE = {
     peach: '#FFE6D3',
