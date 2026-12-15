@@ -1,5 +1,5 @@
 /* 나의 가계부 — service worker */
-const VERSION = 'cute-budget-v7';
+const VERSION = 'cute-budget-v9';
 const SHELL = [
   './',
   './index.html',
